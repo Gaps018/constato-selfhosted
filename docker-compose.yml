@@ -1,0 +1,140 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: constato-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: asistencia
+      POSTGRES_USER: asistencia
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env o ejecuta ./install.sh}
+      TZ: ${TZ:-Europe/Madrid}
+    volumes:
+      - ${DATA_DIR:-./data}/postgres:/var/lib/postgresql/data
+    networks: [constato]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U asistencia -d asistencia"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '1.0'
+
+  redis:
+    image: redis:7-alpine
+    container_name: constato-cache
+    restart: unless-stopped
+    command: >
+      redis-server
+      --appendonly yes
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --save 60 1
+    volumes:
+      - ${DATA_DIR:-./data}/redis:/data
+    networks: [constato]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    image: ${CONSTATO_REGISTRY:-ghcr.io/gaps018}/constato-backend:${CONSTATO_VERSION:-latest}
+    container_name: constato-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgres://asistencia:${DB_PASSWORD}@postgres:5432/asistencia
+      REDIS_URL: redis://redis:6379
+      NODE_ENV: production
+      PORT: 3001
+      TZ: ${TZ:-Europe/Madrid}
+      CONSTATO_FREE_DEFAULT: ${CONSTATO_FREE_DEFAULT:-true}
+      LOG_DIR: /logs
+      UPLOADS_DIR: /uploads
+      CONFIG_DIR: /config
+      BACKUP_DIR: /backups
+    volumes:
+      - ${DATA_DIR:-./data}/config:/config
+      - ${DATA_DIR:-./data}/config/machine-id:/etc/machine-id:ro
+      - ${DATA_DIR:-./data}/uploads:/uploads
+      - ${DATA_DIR:-./data}/logs:/logs
+      - ${DATA_DIR:-./data}/backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [constato]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+          cpus: '1.0'
+
+  admin:
+    image: ${CONSTATO_REGISTRY:-ghcr.io/gaps018}/constato-admin:${CONSTATO_VERSION:-latest}
+    container_name: constato-admin
+    restart: unless-stopped
+    networks: [constato]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  empleado:
+    image: ${CONSTATO_REGISTRY:-ghcr.io/gaps018}/constato-empleado:${CONSTATO_VERSION:-latest}
+    container_name: constato-empleado
+    restart: unless-stopped
+    networks: [constato]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  terminal:
+    image: ${CONSTATO_REGISTRY:-ghcr.io/gaps018}/constato-terminal:${CONSTATO_VERSION:-latest}
+    container_name: constato-terminal
+    restart: unless-stopped
+    networks: [constato]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  nginx:
+    image: nginx:1.30-alpine
+    container_name: constato-nginx
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+      admin:
+        condition: service_started
+      empleado:
+        condition: service_started
+      terminal:
+        condition: service_started
+    networks: [constato]
+
+networks:
+  constato:
+    driver: bridge

@@ -62,7 +62,7 @@ Por defecto `.env` usa GitHub Container Registry (`CONSTATO_REGISTRY=ghcr.io/gap
 Si prefieres descargar desde un espejo en Docker Hub, cambia una línea en tu `.env`:
 
 ```env
-CONSTATO_REGISTRY=docker.io/TU_USUARIO_DOCKERHUB
+CONSTATO_REGISTRY=docker.io/gaps018
 ```
 
 Y ejecuta `docker compose pull && docker compose up -d`.

@@ -18,17 +18,32 @@ chmod +x install.sh update.sh
 ./install.sh
 ```
 
+El asistente te hace solo **4 preguntas** (puedes pulsar *Enter* para aceptar los valores por defecto):
+1. **Dominio o `_` (IP directa sin dominio).**
+2. **Arquitectura de red:**
+   - **Rutas** (`https://tuempresa.com/`, `/empleado/`, `/terminal/`) — más sencillo.
+   - **Subdominios Zero-Trust** (`admin.tuempresa.com`, `empleado.tuempresa.com`, `terminal.tuempresa.com`) — aísla el kiosko con allowlist estricta y rate-limit L7 en Nginx.
+3. **Puerto HTTP local** (`8080` por defecto).
+4. **Registro Docker** (`ghcr.io/gaps018` recomendado o espejo `docker.io/gaps018`).
+
+¿Empezaste por IP y ahora tienes dominio? **Vuelve a ejecutar `./install.sh`**: conserva tu base de datos, secretos y `Machine ID`, actualiza `.env` y regenera `nginx.conf` automáticamente.
+
+Modo sin preguntas (automatización / CI):
+
+```bash
+./install.sh --non-interactive --domain=miempresa.com --mode=subdomain --port=8080 --registry=ghcr.io/gaps018
+```
+
 Al terminar, abre en tu navegador:
-- **Panel Admin:** `http://TU_IP:8080/`
-- **Portal Empleado:** `http://TU_IP:8080/empleado/`
-- **Terminal Kiosko (NFC/PIN/QR):** `http://TU_IP:8080/terminal/`
+- **Modo Rutas:** `http://TU_IP:8080/` · `/empleado/` · `/terminal/`
+- **Modo Subdominios:** `https://admin.TU_DOMINIO/` · `https://empleado.TU_DOMINIO/` · `https://terminal.TU_DOMINIO/` *(apunta los 3 subdominios al mismo puerto en Nginx Proxy Manager / Caddy / Traefik)*
 
 En el asistente inicial podrás elegir:
 1. **Plan Gratis para siempre (`FREE`)** — hasta **5 empleados activos**, sin tarjeta ni caducidad.
 2. **Prueba completa 30 días (`ENTERPRISE`)** — para evaluar todos los módulos antes de decidir.
 3. **Ya tengo una licencia** — pega tu clave comercial Ed25519 ligada a tu `Machine ID`.
 
-> **Producción:** coloca un reverse proxy HTTPS (Nginx Proxy Manager, Caddy o Traefik) delante del puerto `8080` (y desactiva *Cache Assets* sobre `/sw.js` e `index.html`).
+> **Producción:** coloca un reverse proxy HTTPS (Nginx Proxy Manager, Caddy o Traefik) delante del puerto elegido (y desactiva *Cache Assets* sobre `/sw.js` e `index.html`).
 
 ---
 
